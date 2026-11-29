@@ -1,13 +1,13 @@
 [project]
 name = "docmethis-verify"
-version = "0.1.2.dev1"
+version = "0.2.0"
 description = "Deterministic Python docstring verification for DocMeThis."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "LicenseRef-DocMeThis-Source-Access"
 license-files = ["LICENSE"]
 dependencies = [
-    "docmethis-extract-python>=0.1.2",
+    "docmethis-extract-python>=0.2.0",
     "pydantic>=2.11.0,<3.0.0",
 ]
 
