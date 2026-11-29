@@ -2,12 +2,15 @@
 
 """Raises section verifiers for deterministic verification."""
 
-from docmethis_extract_python.api import ExceptionRecord, FunctionRecord, Provenance, exception_escapes
+from keyword import iskeyword
+
+from docmethis_extract_python.api import ClassRecord, ExceptionRecord, FunctionRecord, Provenance, exception_escapes
 
 from docmethis_verify.dmt import DMT_4001, DMT_4002
 from docmethis_verify.exception_scope import documentable_exceptions
 from docmethis_verify.models.contracts import VerificationError, VerificationRequest
 from docmethis_verify.models.enums import PatchGranularity, VerificationErrorType
+from docmethis_verify.validation import dynamic_type_check
 
 __all__ = ["verify_raises_ghosts", "verify_raises_missing"]
 
@@ -33,7 +36,9 @@ def _simple_exception_name(exception_name: str) -> str:
     return exception_name.rsplit(".", maxsplit=1)[-1].lower()
 
 
-def verify_raises_ghosts(request: VerificationRequest) -> list[VerificationError]:
+def verify_raises_ghosts(
+    request: VerificationRequest, *, class_exceptions: tuple[ExceptionRecord, ...] | None = None
+) -> list[VerificationError]:
     """Return errors for generated exceptions absent from M1 observations.
 
     Parameters
@@ -41,28 +46,55 @@ def verify_raises_ghosts(request: VerificationRequest) -> list[VerificationError
     request : VerificationRequest
         The VerificationRequest instance that supplies the function record and generated docstring needed to identify
         documented exceptions that are not observed.
+    class_exceptions : tuple[ExceptionRecord, ...] | None = None
+        Optional keyword-only escaping facts selected by the caller's class aggregation policy.
+        A supplied tuple requires a ClassRecord in the request. None means the class scope is inactive or incomplete;
+        an empty tuple is a known empty scope. An unresolved type within documentary depth prevents absence findings.
+        Container or item type mismatches are rejected with TypeError by the delegated type validation.
 
     Returns
     -------
     list[VerificationError]
         Return errors for generated exceptions absent from M1 observations.
 
+    Raises
+    ------
+    ValueError
+        If class_exceptions is supplied for a request whose function_record is not a ClassRecord.
+
     """
-    if not isinstance(request.function_record, FunctionRecord) or request.function_record.exceptions is None:
+    if class_exceptions is not None:
+        dynamic_type_check(value=class_exceptions, expected_type=ExceptionRecord, container=tuple, field="class_exceptions")
+        if not isinstance(request.function_record, ClassRecord):
+            message = "class_exceptions requires a ClassRecord"
+            raise ValueError(message)
+    if isinstance(request.function_record, ClassRecord):
+        if class_exceptions is None:
+            return []
+        exceptions = class_exceptions
+    elif isinstance(request.function_record, FunctionRecord) and request.function_record.exceptions is not None:
+        exceptions = tuple(
+            exception for exception in request.function_record.exceptions if exception_escapes(request.function_record, exception)
+        )
+    else:
         return []
 
-    m1_names = {
-        _simple_exception_name(exception.exception_type)
-        for exception in documentable_exceptions(request.function_record, depth=request.exception_documentation_depth)
-    }
+    in_scope = tuple(
+        exception for exception in exceptions if exception.propagation_depth <= request.exception_documentation_depth
+    )
+    if any(
+        not exception.exception_type_resolved
+        or not all(part.isidentifier() and not iskeyword(part) for part in exception.exception_type.split("."))
+        for exception in in_scope
+    ):
+        return []
+    observed_names = {_simple_exception_name(exception.exception_type) for exception in exceptions}
+    m1_names = {_simple_exception_name(exception.exception_type) for exception in in_scope}
     seen_ghost_names: set[str] = set()
     errors: list[VerificationError] = []
-    observed_names = {
-        _simple_exception_name(exception.exception_type)
-        for exception in request.function_record.exceptions
-        if exception_escapes(request.function_record, exception)
-    }
     for documented_raise in request.generated_docstring.raises:
+        if not all(part.isidentifier() and not iskeyword(part) for part in documented_raise.exception.split(".")):
+            continue
         normalized_name = _simple_exception_name(documented_raise.exception)
         if normalized_name in m1_names or normalized_name in seen_ghost_names:
             continue
@@ -145,7 +177,11 @@ def verify_raises_missing(request: VerificationRequest) -> list[VerificationErro
         return []
 
     m2_names = {_simple_exception_name(documented_raise.exception) for documented_raise in request.generated_docstring.raises}
-    exposed_exceptions = list(documentable_exceptions(request.function_record, depth=request.exception_documentation_depth))
+    exposed_exceptions = [
+        exception
+        for exception in documentable_exceptions(request.function_record, depth=request.exception_documentation_depth)
+        if exception.exception_type_resolved
+    ]
     missing_exceptions = _missing_exceptions_by_name(exposed_exceptions, m2_names)
 
     return [

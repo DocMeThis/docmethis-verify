@@ -2,7 +2,7 @@
 
 """Type verifiers for deterministic verification."""
 
-from docmethis_extract_python.api import Confidence, FunctionRecord, NormalReturnStatus
+from docmethis_extract_python.api import Confidence, FunctionRecord, NormalReturnStatus, ReturnValueStatus
 
 from docmethis_verify.dmt import DMT_2120, DMT_3010
 from docmethis_verify.models.contracts import VerificationError, VerificationRequest
@@ -69,9 +69,10 @@ def verify_type_return_missing(request: VerificationRequest) -> list[Verificatio
     -------
     list[VerificationError]
         Returns a list of VerificationError objects. The list is empty when the generated docstring has no Returns section, when
-        the function record is not a FunctionRecord or has no type information, when no normal return is possible, when the
-        annotation resolves to None/Never/NoReturn, when the recorded return type is absent or not explicitly confident, or when
-        the generated docstring already documents a return annotation. Unresolved annotations retain the existing type check.
+        the function record is not a FunctionRecord or has no type information, when normal return or value production is proven
+        absent, when the annotation resolves to None/Never/NoReturn, when the recorded return type is absent or not explicitly
+        confident, or when the generated docstring already documents a return annotation. Unresolved annotations retain the
+        existing type check.
 
     """
     if request.generated_docstring.returns is None:
@@ -81,6 +82,7 @@ def verify_type_return_missing(request: VerificationRequest) -> list[Verificatio
         not isinstance(request.function_record, FunctionRecord)
         or request.function_record.types is None
         or request.function_record.normal_return_status is NormalReturnStatus.PROVEN_ABSENT
+        or request.function_record.return_value_status is ReturnValueStatus.PROVEN_ABSENT
     ):
         return []
 

@@ -357,7 +357,8 @@ def test_dmt3010_resolves_no_value_annotations_without_guessing_aliases(
         expected.
     """
     path = tmp_path / "module.py"
-    path.write_text(f"{imports}\n\ndef f() -> {annotation}:\n    pass\n", encoding="utf-8")
+    # Keep value production unknown so this case isolates annotation resolution.
+    path.write_text(f"{imports}\n\ndef f() -> {annotation}:\n    return opaque()\n", encoding="utf-8")
     module = extract_module_record(path, "module", is_stub=False, is_test=False, file_hash="test")
     assert module is not None
     request = VerificationRequest(

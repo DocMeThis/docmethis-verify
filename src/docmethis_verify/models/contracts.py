@@ -25,6 +25,8 @@ _VALID_SECTIONS: dict[VerificationErrorType, frozenset[str]] = {
     VerificationErrorType.PARAMETER_ORDER_WRONG: frozenset({"Parameters"}),
     VerificationErrorType.PARAMETER_TYPE_MISSING: frozenset({"Parameters"}),
     VerificationErrorType.RETURNS_TYPE_MISSING: frozenset({"Returns"}),
+    VerificationErrorType.RETURNS_GHOST: frozenset({"Returns"}),
+    VerificationErrorType.ATTRIBUTE_GHOST: frozenset({"Attributes"}),
     VerificationErrorType.RAISES_GHOST: frozenset({"Raises"}),
     VerificationErrorType.RAISES_MISSING: frozenset({"Raises"}),
     VerificationErrorType.FORBIDDEN_TERM: frozenset(
@@ -38,6 +40,8 @@ _EXPECTED_GRANULARITIES: dict[VerificationErrorType, PatchGranularity] = {
     VerificationErrorType.PARAMETER_ORDER_WRONG: PatchGranularity.SECTION,
     VerificationErrorType.PARAMETER_TYPE_MISSING: PatchGranularity.SPAN,
     VerificationErrorType.RETURNS_TYPE_MISSING: PatchGranularity.SPAN,
+    VerificationErrorType.RETURNS_GHOST: PatchGranularity.SECTION,
+    VerificationErrorType.ATTRIBUTE_GHOST: PatchGranularity.ENTRY,
     VerificationErrorType.RAISES_GHOST: PatchGranularity.ENTRY,
     VerificationErrorType.RAISES_MISSING: PatchGranularity.ENTRY,
     VerificationErrorType.FORBIDDEN_TERM: PatchGranularity.SPAN,
@@ -49,6 +53,8 @@ _REQUIRED_IDENTITY_FIELDS: dict[VerificationErrorType, frozenset[str]] = {
     VerificationErrorType.PARAMETER_ORDER_WRONG: frozenset({"expected", "observed"}),
     VerificationErrorType.PARAMETER_TYPE_MISSING: frozenset({"parameter_name", "expected"}),
     VerificationErrorType.RETURNS_TYPE_MISSING: frozenset({"expected"}),
+    VerificationErrorType.RETURNS_GHOST: frozenset({"expected", "observed"}),
+    VerificationErrorType.ATTRIBUTE_GHOST: frozenset({"attribute_name", "observed"}),
     VerificationErrorType.RAISES_GHOST: frozenset({"observed"}),
     VerificationErrorType.RAISES_MISSING: frozenset({"expected", "provenance"}),
     VerificationErrorType.FORBIDDEN_TERM: frozenset({"observed"}),
@@ -75,6 +81,8 @@ class VerificationError:
         Human-readable description of the error.
     parameter_name : OptionalNonEmptyStr
         Parameter the error applies to, when relevant.
+    attribute_name : OptionalNonEmptyStr
+        Exact attribute name for an Attributes finding, when relevant.
     observed : OptionalNonEmptyStr
         Structured observed value, when relevant.
     expected : OptionalNonEmptyStr
@@ -97,6 +105,7 @@ class VerificationError:
     granularity: PatchGranularity
     detail: NonEmptyStr
     parameter_name: OptionalNonEmptyStr = None
+    attribute_name: OptionalNonEmptyStr = None
     observed: OptionalNonEmptyStr = None
     expected: OptionalNonEmptyStr = None
     provenance: Literal["local", "propagated"] | None = None

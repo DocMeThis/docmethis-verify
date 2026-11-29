@@ -39,6 +39,10 @@ class VerificationErrorType(Enum):
         A parameter type is missing from the docstring.
     RETURNS_TYPE_MISSING : str
         The return type is missing from the docstring.
+    RETURNS_GHOST : str
+        A documented return value is proven not to be produced.
+    ATTRIBUTE_GHOST : str
+        A documented attribute is absent from the effective attribute inventory.
     RAISES_GHOST : str
         A documented exception has no detected raise source.
     RAISES_MISSING : str
@@ -53,6 +57,8 @@ class VerificationErrorType(Enum):
     PARAMETER_ORDER_WRONG = "ParameterOrderWrong"
     PARAMETER_TYPE_MISSING = "ParameterTypeMissing"
     RETURNS_TYPE_MISSING = "ReturnsTypeMissing"
+    RETURNS_GHOST = "ReturnsGhost"
+    ATTRIBUTE_GHOST = "AttributeGhost"
     RAISES_GHOST = "RaisesGhost"
     RAISES_MISSING = "RaisesMissing"
     FORBIDDEN_TERM = "ForbiddenTerm"
