@@ -3,7 +3,9 @@
 """Parse raw NumPy section lines into typed structures."""
 
 from collections.abc import Sequence
+from dataclasses import replace
 from itertools import chain
+from keyword import iskeyword
 
 from docmethis_verify.docstring.models import DocstringAttribute, DocstringParameter, DocstringRaise, DocstringReturn
 from docmethis_verify.docstring.sections import NUMPY_SECTION_ALIASES
@@ -35,18 +37,37 @@ def find_section(
         Lines from the first section found, or ``()`` if none.
 
     """
+    title = find_section_title(docstring, *canonical_names)
+    return docstring.sections[title] if title is not None else ()  # type: ignore[attr-defined]
+
+
+def find_section_title(docstring: object, *canonical_names: str) -> str | None:
+    """Select the same non-empty canonical or alias title for parsing and source locations.
+
+    Parameters
+    ----------
+    docstring : object
+        Parsed docstring exposing a section-title-to-lines mapping.
+    *canonical_names : str
+        Canonical section names to try, followed by each name's known aliases.
+
+    Returns
+    -------
+    str | None
+        First matching non-empty section title, or None when no supported section is available.
+
+    """
     try:
         sections = docstring.sections  # type: ignore[attr-defined]
     except AttributeError:
-        return ()
-
+        return None
     for canonical in canonical_names:
         candidate_names = chain((canonical,), _ALIASES_BY_CANONICAL.get(canonical, ()))
         for name in candidate_names:
             section = sections.get(name)
             if section:
-                return section
-    return ()
+                return name
+    return None
 
 
 def parse_parameters(lines: Sequence[str]) -> tuple[DocstringParameter, ...]:
@@ -64,6 +85,25 @@ def parse_parameters(lines: Sequence[str]) -> tuple[DocstringParameter, ...]:
     -------
     tuple[DocstringParameter, ...]
         A tuple of DocstringParameter objects parsed from the input lines, one for each parameter entry found.
+
+    """
+    return _parse_named_entries(lines, normalize_varargs=True)
+
+
+def _parse_named_entries(lines: Sequence[str], *, normalize_varargs: bool) -> tuple[DocstringParameter, ...]:
+    """Share entry syntax without applying callable vararg spelling to attribute names.
+
+    Parameters
+    ----------
+    lines : Sequence[str]
+        Section lines containing entry headers and indented descriptions.
+    normalize_varargs : bool
+        Whether callable-style asterisks are removed from documented names.
+
+    Returns
+    -------
+    tuple[DocstringParameter, ...]
+        Parsed named entries with grouped names expanded under the selected normalization policy.
 
     """
     if not lines:
@@ -91,7 +131,7 @@ def parse_parameters(lines: Sequence[str]) -> tuple[DocstringParameter, ...]:
                 current_type = ""
             # Normalize *args and **kwargs: M1 does not retain the * prefix
             # in the parameter name.
-            if current_name.startswith("*"):
+            if normalize_varargs and current_name.startswith("*"):
                 current_name = current_name.lstrip("*")
             current_desc = []
         else:
@@ -100,7 +140,33 @@ def parse_parameters(lines: Sequence[str]) -> tuple[DocstringParameter, ...]:
     if current_name:
         params.append(_build_parameter(current_name, current_type, current_desc))
 
-    return tuple(params)
+    return _expand_parameter_groups(params, normalize_varargs=normalize_varargs)
+
+
+def _expand_parameter_groups(parameters: list[DocstringParameter], *, normalize_varargs: bool) -> tuple[DocstringParameter, ...]:
+    """Expand standard NumPy grouped names without converting prose into identifiers.
+
+    Parameters
+    ----------
+    parameters : list[DocstringParameter]
+        Parsed entries whose names may contain comma-separated groups.
+    normalize_varargs : bool
+        Whether callable-style asterisks are removed from grouped names.
+
+    Returns
+    -------
+    tuple[DocstringParameter, ...]
+        Expanded valid identifier groups, retaining unsplittable entries and their descriptions.
+
+    """
+    result: list[DocstringParameter] = []
+    for parameter in parameters:
+        names = [name.strip().lstrip("*") if normalize_varargs else name.strip() for name in parameter.name.split(",")]
+        if len(names) > 1 and all(name.isidentifier() and not iskeyword(name) for name in names):
+            result.extend(replace(parameter, name=name) for name in names)
+        else:
+            result.append(parameter)
+    return tuple(result)
 
 
 def parse_attributes(lines: Sequence[str]) -> tuple[DocstringAttribute, ...]:
@@ -119,7 +185,7 @@ def parse_attributes(lines: Sequence[str]) -> tuple[DocstringAttribute, ...]:
     """
     return tuple(
         DocstringAttribute(name=parameter.name, description=parameter.description, annotation=parameter.annotation)
-        for parameter in parse_parameters(lines)
+        for parameter in _parse_named_entries(lines, normalize_varargs=False)
     )
 
 
@@ -180,6 +246,15 @@ def parse_return(lines: Sequence[str]) -> DocstringReturn | None:
     if first_is_indented:
         desc = " ".join(stripped).strip()
         return DocstringReturn(description=desc, annotation=None)
+
+    named = _parse_named_entries(lines, normalize_varargs=False)
+    if len(named) > 1 and all(
+        parameter.name.isidentifier() and not iskeyword(parameter.name) and parameter.annotation is not None
+        for parameter in named
+    ):
+        # Multiple named outputs describe a tuple, even when an individual output is None.
+        annotation = f"tuple[{', '.join(parameter.annotation for parameter in named)}]"
+        return DocstringReturn(description=" ".join(stripped), annotation=annotation)
 
     annotation = stripped[0]
     desc = " ".join(stripped[1:]).strip() if len(stripped) > 1 else ""

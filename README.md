@@ -147,11 +147,23 @@ For the current Python adapter, the main mappings are:
 | `DMT-2003` | `TDV-PY-2003` | Documented parameter order is incorrect |
 | `DMT-2120` | `TDV-PY-2120` | Parameter type is missing |
 | `DMT-3001` | `TDV-PY-3001` | Return value documentation is missing |
+| `DMT-3002` | `TDV-PY-3002` | A documented non-None value cannot be produced |
 | `DMT-3010` | `TDV-PY-3010` | Return type is missing |
 | `DMT-3013` | `TDV-PY-3013` | Value-return annotation with a proven absence of normal return |
 | `DMT-4001` | `TDV-PY-4001` | Documentable exception is missing from `Raises` |
 | `DMT-4002` | `TDV-PY-4002` | Documented exception is outside documentary scope |
+| `DMT-5102` | `TDV-PY-5102` | A documented class or instance attribute is absent |
 | `DMT-7200` | `TDV-PY-7200` | Forbidden or boilerplate vocabulary |
+
+The C12 detectors consume Extract's value-production and effective member facts.
+An incomplete inventory or an unknown return result cannot establish a ghost.
+An escaping exception without Extract's `exception_type_resolved` proof also
+prevents `DMT-4002` absence claims within its documentary scope. A syntactically
+valid variable, parameter or factory name is not an established exception type.
+Unresolved expressions do not create `DMT-4001` type requirements.
+Caught unknowns and facts beyond the configured documentation depth do not widen
+that scope.
+Registering or detecting a diagnostic does not enable an automatic Fix operation.
 
 The NumPy format adapter maps its `FormatWarning.kind` values to native DMT
 codes such as `DMT-6049`, `DMT-6051`, `DMT-6200`, `DMT-6201`, `DMT-6202`,
@@ -174,10 +186,12 @@ has a canonical TDV-PY mapping described in the next section.
 - Parameter order mismatches (`DMT-2003`).
 - Missing parameter types (`DMT-2120`).
 - Missing Returns sections (`DMT-3001`).
+- Documented value promises disproved by `return_value_status` (`DMT-3002`).
 - Missing return types (`DMT-3010`).
 - Return-annotation classification supporting the normal-return contract diagnostic (`DMT-3013`).
 - Exceptions absent from `Raises` (`DMT-4001`).
 - Documented exceptions absent from the configured documentary scope (`DMT-4002`).
+- Documented attributes absent from a complete effective class inventory (`DMT-5102`).
 - Forbidden vocabulary in supported sections (`DMT-7200`).
 
 The Python format adapter, `validate_docstring_format`, returns typed
@@ -188,6 +202,21 @@ The Python format adapter, `validate_docstring_format`, returns typed
 - missing blank lines or invalid underline lengths;
 - malformed parameter, return or raises entries;
 - empty summaries and other format-level defects.
+
+Grouped NumPy names such as `first, second : int` are expanded into individual
+canonical entries. Attribute parsing preserves callable-style asterisks rather
+than turning a bullet into an attribute identifier. Free descriptions are not
+interpreted as parameter, attribute or exception names by the ghost rules.
+Multiple typed named outputs form a canonical tuple claim; a first output typed
+`None` does not hide a later produced-value promise.
+
+`verify_returns_ghosts()` requires a known value or nullable type claim and
+`ReturnValueStatus.PROVEN_ABSENT`. Untyped prose, unresolved aliases and explicit
+`None`/`NoReturn`/`Never` claims are not value promises. Named NumPy return headers
+and None-only `Literal` types are handled without inference over descriptions.
+For methods, matching module/class context must also establish a known, unshadowed
+member binding; a lexical body alone cannot establish the behavior of an opaque
+class transformer. The same absence fact suppresses contradictory missing-type requests.
 
 The registry in [`src/docmethis_verify/dmt.py`](src/docmethis_verify/dmt.py)
 maps the current Python findings to their DMT meanings, severities, emitters and
@@ -203,6 +232,47 @@ At the product boundary, Verify exposes three concepts:
 | Verification request | Canonical facts, canonical documentation and policy inputs |
 | Verification error | Structured claim or behavior mismatch |
 | Format warning | Structured documentation-format problem |
+
+### Ghost-documentation error identities
+
+The C12 contracts reuse `ParameterGhost` / `DMT-2002` and `RaisesGhost` /
+`DMT-4002` for the corresponding class findings as well as callable findings.
+The code identifies the defect; the owner record identifies the symbol kind.
+Check resolves a class's effective constructor from its matching revision context
+and reuses `verify_parameters_ghosts()` on those explicit constructor facts.
+`verify_raises_ghosts()` accepts a `ClassRecord` only when the caller supplies
+`class_exceptions`, a complete tuple of escaping facts for the class policy.
+`None` disables that comparison; an empty tuple represents a known empty scope.
+
+| Error type | DMT code | Section | Granularity | Required identity |
+| --- | --- | --- | --- | --- |
+| `ParameterGhost` | `DMT-2002` | `Parameters` | `entry` | `parameter_name`, `observed` |
+| `ReturnsGhost` | `DMT-3002` | `Returns` | `section` | `expected`, `observed` |
+| `RaisesGhost` | `DMT-4002` | `Raises` | `entry` | `observed` |
+| `AttributeGhost` | `DMT-5102` | `Attributes` | `entry` | `attribute_name`, `observed` |
+
+For `ReturnsGhost`, `expected="no_value"` carries the established absence of a
+produced value and `observed` carries the documented value or type. It is distinct
+from `DMT-3013`, which concerns the source annotation and normal-return reachability.
+For `AttributeGhost`, `attribute_name` and `observed` contain the exact documented
+attribute name. The optional `VerificationError.attribute_name` field defaults to
+`None` for existing callers. Empty or missing required identity fields, an
+incompatible section, or an incompatible granularity are rejected at construction.
+
+Both new codes are non-fixable in the registry. Their registry granularity stays
+unset: a finding's `entry` or `section` granularity describes its target, not an
+available automatic correction. Existing function/method Fix support for
+`DMT-2002` and `DMT-4002` does not imply support for their class variants.
+
+`docstring.locations.find_numpy_docstring_span(body, section, name=...)` locates
+an entry or the complete `Returns` section in the same LF-normalized body used
+for hashing. It reuses the parser's canonical/alias selection, final occurrence
+of a repeated exact title and grouped-entry normalization. Descriptions and
+other sections are not searched for a matching name; duplicate matching entries
+remain ambiguous and return no span.
+
+Verify 0.1.2 requires Extract >= 0.1.2, whose schema-5 records expose the C12
+value-production and member-inventory facts.
 
 The current Python package exposes these stable root contracts:
 

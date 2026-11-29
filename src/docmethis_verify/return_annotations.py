@@ -21,6 +21,7 @@ _TYPING_PREFIXES = tuple(f"{module}." for module in _TYPING_MODULES)
 _OPTIONAL_TYPES = frozenset({"typing.Optional", "typing_extensions.Optional"})
 _UNION_TYPES = frozenset({"typing.Union", "typing_extensions.Union"})
 _ANNOTATED_TYPES = frozenset({"typing.Annotated", "typing_extensions.Annotated"})
+_LITERAL_TYPES = frozenset({"typing.Literal", "typing_extensions.Literal"})
 _NO_RETURN_TYPES = frozenset(
     {
         "typing.Never",
@@ -51,7 +52,7 @@ _BUILTIN_VALUE_TYPES = frozenset(
     },
 )
 _AMBIGUOUS_UNQUALIFIED_TYPES = frozenset({"Any", "Never", "NoReturn", "NoneType", "Optional", "Union"})
-_TYPING_STAR_MEMBERS = frozenset({"Annotated", "Any", "Never", "NoReturn", "Optional", "Union"})
+_TYPING_STAR_MEMBERS = frozenset({"Annotated", "Any", "Literal", "Never", "NoReturn", "Optional", "Union"})
 
 
 class ReturnAnnotationKind(StrEnum):
@@ -290,7 +291,7 @@ def _classify_expression(node: ast.expr, *, context: _NameContext) -> ReturnAnno
         if constructor in _ANNOTATED_TYPES:
             arguments = node.slice.elts if isinstance(node.slice, ast.Tuple) else (node.slice,)
             return _classify_expression(arguments[0], context=context) if arguments else ReturnAnnotationKind.UNKNOWN
-        return _kind_from_reference(constructor)
+        return _classify_literal(node.slice) if constructor in _LITERAL_TYPES else _kind_from_reference(constructor)
     if isinstance(node, ast.Call):
         called = _resolve_name(node.func, context=context)
         if (
@@ -302,6 +303,29 @@ def _classify_expression(node: ast.expr, *, context: _NameContext) -> ReturnAnno
             return ReturnAnnotationKind.NONE
         return ReturnAnnotationKind.UNKNOWN
     return _kind_from_reference(_resolve_name(node, context=context))
+
+
+def _classify_literal(node: ast.expr) -> ReturnAnnotationKind:
+    """Treat literal None as absence rather than as an ordinary typing constructor.
+
+    Parameters
+    ----------
+    node : ast.expr
+        Literal argument or tuple of arguments from a Literal annotation.
+
+    Returns
+    -------
+    ReturnAnnotationKind
+        Combined absence, value or nullable classification, or unknown for unresolved arguments.
+
+    """
+    arguments = node.elts if isinstance(node, ast.Tuple) else (node,)
+    return _combine_union(
+        (ReturnAnnotationKind.NONE if argument.value is None else ReturnAnnotationKind.VALUE)
+        if isinstance(argument, ast.Constant)
+        else ReturnAnnotationKind.UNKNOWN
+        for argument in arguments
+    )
 
 
 def _resolve_name(node: ast.expr, *, context: _NameContext) -> str | None:  # noqa: C901, PLR0911

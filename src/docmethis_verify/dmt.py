@@ -59,6 +59,7 @@ __all__ = [
     "DMT_2003",
     "DMT_2120",
     "DMT_3001",
+    "DMT_3002",
     "DMT_3010",
     "DMT_3013",
     "DMT_4001",
@@ -68,6 +69,7 @@ __all__ = [
     "DMT_4201",
     "DMT_4202",
     "DMT_4301",
+    "DMT_5102",
     "DMT_5201",
     "DMT_5202",
     "DMT_6000",
@@ -195,9 +197,11 @@ DMT_2001 = "DMT-2001"
 DMT_2002 = "DMT-2002"
 DMT_2003 = "DMT-2003"
 DMT_3001 = "DMT-3001"
+DMT_3002 = "DMT-3002"
 DMT_4001 = "DMT-4001"
 DMT_4002 = "DMT-4002"
 DMT_4301 = "DMT-4301"
+DMT_5102 = "DMT-5102"
 DMT_2120 = "DMT-2120"
 DMT_3010 = "DMT-3010"
 DMT_3013 = "DMT-3013"
@@ -621,13 +625,14 @@ REGISTRY: tuple[CodeDMT, ...] = (
         granularity=PatchGranularity.SECTION,
     ),
     CodeDMT(
-        "DMT-3002",
+        DMT_3002,
         "Documented return value has no detected return.",
         family=2,
         severity="warning",
         confidence="medium",
         default_enabled=False,
-        status="reserved",
+        status="emitted",
+        emitter=frozenset({"verify", "check", "audit"}),
     ),
     CodeDMT(
         DMT_4001,
@@ -1172,6 +1177,16 @@ REGISTRY: tuple[CodeDMT, ...] = (
         status="emitted",
         emitter=frozenset({"check"}),
         fixable=True,
+    ),
+    CodeDMT(
+        DMT_5102,
+        "Documented attribute is absent from the class or instance.",
+        family=5,
+        severity="warning",
+        confidence="high",
+        default_enabled=False,
+        status="emitted",
+        emitter=frozenset({"verify", "check", "audit"}),
     ),
     CodeDMT(
         DMT_5201,

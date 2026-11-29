@@ -1,13 +1,13 @@
 [project]
 name = "docmethis-verify"
-version = "0.1.1"
+version = "0.1.2"
 description = "Deterministic Python docstring verification for DocMeThis."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "LicenseRef-DocMeThis-Source-Access"
 license-files = ["LICENSE"]
 dependencies = [
-    "docmethis-extract-python>=0.1.1",
+    "docmethis-extract-python>=0.1.2",
     "pydantic>=2.11.0,<3.0.0",
 ]
 
@@ -80,15 +80,18 @@ patterns = [
     "tests/test_public_contract.py",
     "tests/shared/test_return_annotations.py",
     "tests/models/test_contracts.py",
+    "tests/models/test_c12_phase0_contracts.py",
     "tests/shared/test_dmt_presence_exports.py",
     "tests/shared/test_dmt_registre.py",
     "tests/shared/test_numpy_sections.py",
     "tests/shared/test_section_parser.py",
+    "tests/shared/test_docstring_locations.py",
     "tests/verification/test_format_validator.py",
     "tests/verification/test_format_warning_spans.py",
     "tests/verification/test_raises_verification.py",
     "tests/verification/test_exception_scope.py",
     "tests/verification/test_structural.py",
+    "tests/verification/test_c12_phase2_ghosts.py",
     "tests/verification/test_types_verification.py",
     "tests/verification/test_vocabulary_verification.py",
 ]

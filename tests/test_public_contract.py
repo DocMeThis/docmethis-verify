@@ -13,6 +13,7 @@ import docmethis_verify
 from docmethis_verify.docstring.models import GeneratedDocstring
 from docmethis_verify.models.contracts import VerificationRequest
 from docmethis_verify.verification.format_validator import section_canonical_probable, validate_docstring_format
+from docmethis_verify.verification.ghost_verification import verify_attributes_ghosts, verify_returns_ghosts
 from docmethis_verify.verification.raises_verification import verify_raises_ghosts, verify_raises_missing
 from docmethis_verify.verification.structural import (
     check_missing_parameters,
@@ -53,6 +54,8 @@ def test_supported_verifiers_are_available() -> None:
             verify_order_parameters,
             verify_parameters_ghosts,
             verify_type_return_missing,
+            verify_attributes_ghosts,
+            verify_returns_ghosts,
             verify_types_parameters_missing,
             verify_raises_ghosts,
             verify_raises_missing,

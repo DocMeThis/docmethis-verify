@@ -30,7 +30,7 @@ _PATH = Path("tests/mock/example.py")
 
 
 def _exception_record(name: str) -> ExceptionRecord:
-    return ExceptionRecord(exception_type=name, message=None, raise_line=3)
+    return ExceptionRecord(exception_type=name, message=None, raise_line=3, exception_type_resolved=True)
 
 
 def _function_record(exception_names: list[str] | None) -> FunctionRecord:

@@ -2,6 +2,8 @@
 
 """Pure structural verifiers for deterministic verification."""
 
+from keyword import iskeyword
+
 from docmethis_extract_python.api import FunctionRecord, implicit_receiver_exclusion_reason
 
 from docmethis_verify.dmt import DMT_2001, DMT_2002, DMT_2003
@@ -82,7 +84,13 @@ def verify_parameters_ghosts(request: VerificationRequest) -> list[VerificationE
         )
         is None
     }
-    m2_names = list(dict.fromkeys(parameter.name for parameter in request.generated_docstring.parameters))
+    m2_names = list(
+        dict.fromkeys(
+            parameter.name
+            for parameter in request.generated_docstring.parameters
+            if parameter.name.isidentifier() and not iskeyword(parameter.name)
+        )
+    )
 
     return [
         VerificationError(

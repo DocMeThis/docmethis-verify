@@ -6,6 +6,7 @@ from docmethis_extract_python.api import ClassRecord, ModuleRecord
 
 from docmethis_verify.models.contracts import VerificationRequest, VerificationResponse
 from docmethis_verify.verification.format_validator import validate_docstring_format
+from docmethis_verify.verification.ghost_verification import verify_attributes_ghosts, verify_returns_ghosts
 from docmethis_verify.verification.raises_verification import verify_raises_ghosts, verify_raises_missing
 from docmethis_verify.verification.structural import (
     check_missing_parameters,
@@ -33,8 +34,10 @@ def verify(request: VerificationRequest) -> VerificationResponse:
         A VerificationResponse containing the errors and warnings collected during verification of the docstring.
 
     """
-    if isinstance(request.function_record, (ClassRecord, ModuleRecord)):
+    if isinstance(request.function_record, ModuleRecord):
         errors = verify_vocabulary_forbidden(request)
+    elif isinstance(request.function_record, ClassRecord):
+        errors = (*verify_attributes_ghosts(request), *verify_vocabulary_forbidden(request))
     else:
         errors = (
             *check_missing_parameters(request),
@@ -42,6 +45,7 @@ def verify(request: VerificationRequest) -> VerificationResponse:
             *verify_order_parameters(request),
             *verify_types_parameters_missing(request),
             *verify_type_return_missing(request),
+            *verify_returns_ghosts(request),
             *verify_raises_ghosts(request),
             *verify_raises_missing(request),
             *verify_vocabulary_forbidden(request),
