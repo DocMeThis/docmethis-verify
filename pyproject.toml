@@ -105,6 +105,7 @@ dia = true
 # Temporary workaround for DIA's classification of test assertions as API contracts.
 dia-exclude-paths = ["tests/"]
 profile = "strict"
+on-nonlinear-push-without-base = "head_commit"
 
 [tool.docmethis.fix]
 allow-full-rewrite-fallback = false
